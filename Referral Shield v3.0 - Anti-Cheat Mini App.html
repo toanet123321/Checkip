@@ -1,0 +1,1698 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Referral Shield v3.0 - Anti-Cheat Auto-Check</title>
+    <!-- Telegram WebApp SDK -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        cyber: {
+                            bg: '#060913',
+                            card: '#0d1322',
+                            panel: '#131b2e',
+                            border: '#1e293b',
+                            accent: '#0ea5e9',
+                            neon: '#38bdf8'
+                        }
+                    },
+                    animation: {
+                        'scan-beam': 'scanBeam 1.8s ease-in-out infinite',
+                        'pulse-fast': 'pulse 1.2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        scanBeam: {
+                            '0%': { transform: 'translateY(-100%)' },
+                            '100%': { transform: 'translateY(100%)' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: #060913; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #334155; }
+    </style>
+</head>
+<body class="bg-cyber-bg text-slate-200 font-sans antialiased min-h-screen pb-24 selection:bg-sky-500 selection:text-white">
+
+    <!-- Toast Thông báo -->
+    <div id="toast-container" class="fixed top-4 left-4 right-4 sm:left-auto sm:right-5 sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- HEADER & THANH ĐIỀU HƯỚNG 3 TABS -->
+    <header class="sticky top-0 z-40 bg-cyber-bg/95 backdrop-blur-md border-b border-cyber-border shadow-lg shadow-black/30">
+        <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="relative w-10 h-10 rounded-2xl bg-gradient-to-br from-sky-500/20 to-indigo-600/20 border border-sky-400/30 flex items-center justify-center text-sky-400 shrink-0 shadow-inner">
+                    <i data-lucide="shield-check" class="w-5 h-5"></i>
+                    <span class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-cyber-bg animate-pulse"></span>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <h1 class="text-sm sm:text-base font-extrabold text-white tracking-tight truncate">Referral Shield</h1>
+                        <span class="px-1.5 py-0.5 text-[10px] font-mono font-bold rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">v3.0</span>
+                        <span id="env-badge" class="px-1.5 py-0.5 text-[10px] font-mono rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">BOT CONNECTED</span>
+                    </div>
+                    <p id="header-sub-info" class="text-[11px] text-slate-400 truncate mt-0.5">Đang khởi tạo phiên bảo mật...</p>
+                </div>
+            </div>
+
+            <!-- Hiển thị nhanh Cấp trên (Inviter) -->
+            <div class="px-3 py-1.5 rounded-xl bg-cyber-card border border-cyber-border text-right shrink-0">
+                <div class="text-[9px] text-slate-400 uppercase tracking-wider font-semibold">Cấp trên / Admin</div>
+                <div id="header-inviter-badge" class="text-xs font-mono font-bold text-sky-400">#7577500803</div>
+            </div>
+        </div>
+
+        <!-- 3 TABS CHÍNH -->
+        <nav class="max-w-3xl mx-auto px-2 sm:px-4 grid grid-cols-3 border-t border-cyber-border/70">
+            <button onclick="switchTab('verify')" id="tab-btn-verify" class="py-3 px-1 text-xs sm:text-sm font-bold text-sky-400 border-b-2 border-sky-400 flex items-center justify-center gap-1.5 transition-all cursor-pointer">
+                <i data-lucide="scan-line" class="w-4 h-4 shrink-0"></i>
+                <span class="truncate">Auto-Check</span>
+            </button>
+            <button onclick="switchTab('bot')" id="tab-btn-bot" class="py-3 px-1 text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200 border-b-2 border-transparent flex items-center justify-center gap-1.5 transition-all cursor-pointer">
+                <i data-lucide="bot" class="w-4 h-4 shrink-0"></i>
+                <span class="truncate">Bot & Python</span>
+            </button>
+            <button onclick="switchTab('logs')" id="tab-btn-logs" class="py-3 px-1 text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200 border-b-2 border-transparent flex items-center justify-center gap-1.5 transition-all cursor-pointer">
+                <i data-lucide="history" class="w-4 h-4 shrink-0"></i>
+                <span class="truncate">Nhật ký</span>
+                <span id="logs-badge-count" class="px-1.5 py-0.2 text-[10px] rounded-full bg-slate-800 text-slate-300 font-mono">0</span>
+            </button>
+        </nav>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="max-w-3xl mx-auto px-4 pt-5 space-y-5">
+
+        <!-- ===================================================================== -->
+        <!-- TAB 1: XÁC MINH AUTO-CHECK & GIẢ LẬP LIVE TEST                        -->
+        <!-- ===================================================================== -->
+        <section id="tab-content-verify" class="space-y-5">
+
+            <!-- THANH TIẾN TRÌNH 4 BƯỚC TỰ ĐỘNG -->
+            <div class="bg-cyber-card rounded-2xl border border-cyber-border p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between text-[11px]">
+                    <span class="font-bold text-slate-300 flex items-center gap-1.5">
+                        <i data-lucide="cpu" class="w-3.5 h-3.5 text-sky-400"></i>
+                        <span id="step-status-text">Quy trình quét Anti-Cheat tự động (4 bước)</span>
+                    </span>
+                    <span id="step-percent-text" class="font-mono font-bold text-sky-400">0%</span>
+                </div>
+                <div class="w-full h-1.5 bg-slate-950 rounded-full overflow-hidden">
+                    <div id="step-progress-bar" class="h-full bg-gradient-to-r from-sky-500 to-emerald-400 transition-all duration-300" style="width: 10%"></div>
+                </div>
+                <div class="grid grid-cols-4 gap-1.5 text-[10px] font-mono text-center">
+                    <div id="step-pill-1" class="py-1 px-1 rounded-lg bg-sky-500/20 text-sky-300 border border-sky-500/30 truncate">1. Phiên TG</div>
+                    <div id="step-pill-2" class="py-1 px-1 rounded-lg bg-slate-900 text-slate-500 border border-slate-800 truncate">2. Quét IP</div>
+                    <div id="step-pill-3" class="py-1 px-1 rounded-lg bg-slate-900 text-slate-500 border border-slate-800 truncate">3. Vân tay</div>
+                    <div id="step-pill-4" class="py-1 px-1 rounded-lg bg-slate-900 text-slate-500 border border-slate-800 truncate">4. Đối chiếu</div>
+                </div>
+            </div>
+
+            <!-- CARD TRẠNG THÁI CHÍNH -->
+            <div id="hero-status-card" class="relative overflow-hidden rounded-3xl border border-sky-500/40 bg-gradient-to-br from-cyber-card via-cyber-panel to-sky-950/30 p-5 sm:p-6 shadow-2xl transition-all duration-300">
+                <div id="laser-scanner" class="absolute inset-0 bg-gradient-to-b from-transparent via-sky-400/15 to-transparent animate-scan-beam pointer-events-none"></div>
+
+                <div class="relative z-10 flex flex-col sm:flex-row sm:items-start gap-4">
+                    <div id="hero-icon-wrapper" class="w-14 h-14 rounded-2xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-400 shrink-0 shadow-lg">
+                        <i data-lucide="loader-2" class="w-7 h-7 animate-spin"></i>
+                    </div>
+                    <div class="flex-1 min-w-0 space-y-1.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span id="hero-pill" class="px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-sky-500/20 text-sky-300 border border-sky-400/30">
+                                ĐANG TỰ ĐỘNG QUÉT BẢO MẬT...
+                            </span>
+                            <span id="hero-risk-badge" class="text-xs font-mono font-bold text-slate-400">
+                                Risk: --%
+                            </span>
+                        </div>
+                        <h2 id="hero-title" class="text-lg sm:text-xl font-extrabold text-white leading-snug">
+                            Đang kiểm tra IP & Dấu vân tay thiết bị cấp dưới...
+                        </h2>
+                        <p id="hero-subtitle" class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                            Hệ thống tự động đối chiếu dữ liệu phần cứng, WebGL, Canvas 2D và địa chỉ IP ngay khi bấm /start.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- KHUNG XÁC NHẬN HỢP LỆ & ĐỒNG BỘ TELEGRAM -->
+                <div id="valid-countdown-box" class="hidden relative z-10 mt-4 p-3.5 rounded-2xl bg-emerald-950/60 border border-emerald-500/40 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5 text-xs sm:text-sm text-emerald-200">
+                        <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-400 shrink-0"></i>
+                        <span id="valid-sync-text">Đã đồng bộ xác nhận hợp lệ & cộng điểm thưởng cho Cấp trên!</span>
+                    </div>
+                    <span id="countdown-timer-badge" class="px-2.5 py-1 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-mono text-xs font-bold shrink-0">
+                        Hoàn tất (3s)
+                    </span>
+                </div>
+
+                <!-- KHUNG CẢNH BÁO GIAN LẬN CHI TIẾT & TRẠNG THÁI BÁO CÁO TELEGRAM -->
+                <div id="fraud-banner-box" class="hidden relative z-10 mt-5 space-y-3">
+                    <div class="p-4 rounded-2xl bg-rose-950/80 border-2 border-rose-500/70 shadow-lg shadow-rose-950/50 space-y-2.5">
+                        <div class="flex items-center gap-2 text-rose-300 font-extrabold text-xs sm:text-sm uppercase tracking-wide">
+                            <i data-lucide="siren" class="w-5 h-5 text-rose-400 animate-pulse-fast shrink-0"></i>
+                            <span>PHÁT HIỆN GIAN LẬN! KHÔNG CỘNG ĐIỂM THƯỞNG</span>
+                        </div>
+                        <ul id="fraud-reasons-ul" class="space-y-1.5 text-xs sm:text-sm text-rose-100 list-disc list-inside pl-1">
+                            <!-- Lý do vi phạm render bằng JS -->
+                        </ul>
+                        <div class="pt-2 border-t border-rose-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span class="text-rose-200 font-medium">Trạng thái gửi Telegram (Cấp trên & Admin 7577500803):</span>
+                            <span id="supervisor-notify-status" class="font-mono font-bold text-amber-300">Đang xử lý...</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- BỘ 3 NÚT GIẢ LẬP NHANH 1 CHẠM (LIVE TEST) -->
+                <div class="relative z-10 mt-5 pt-4 border-t border-slate-800/90 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                            <i data-lucide="flask-conical" class="w-3.5 h-3.5 text-sky-400"></i>
+                            <span>Giả lập nhanh 1 chạm (Live Test Bot Telegram):</span>
+                        </div>
+                        <span class="text-[10px] font-mono text-emerald-400">Admin: 7577500803</span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <button onclick="simulateSubordinateStart(true)" class="py-3 px-4 rounded-2xl bg-rose-500/15 hover:bg-rose-500/25 active:scale-[0.98] text-rose-300 border border-rose-500/40 font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer">
+                            <i data-lucide="user-x" class="w-4 h-4 shrink-0"></i>
+                            <span>Giả lập Cấp dưới bấm /start (Trùng máy/IP)</span>
+                        </button>
+                        <button onclick="simulateSubordinateStart(false)" class="py-3 px-4 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 active:scale-[0.98] text-emerald-300 border border-emerald-500/40 font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer">
+                            <i data-lucide="user-check" class="w-4 h-4 shrink-0"></i>
+                            <span>Giả lập Cấp dưới mới (Máy & IP sạch)</span>
+                        </button>
+                    </div>
+                    <button onclick="testSendDirectToAdmin()" class="w-full py-2.5 px-4 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 active:scale-[0.98] text-sky-300 border border-sky-500/40 font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer">
+                        <i data-lucide="send" class="w-4 h-4 shrink-0"></i>
+                        <span>Gửi tin nhắn Test tới Admin (7577500803)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- KHỐI THÔNG TIN PHIÊN MỜI BẠN BÈ -->
+            <div id="manual-session-box" class="bg-cyber-card rounded-2xl border border-cyber-border p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                        <i data-lucide="users" class="w-4 h-4 text-sky-400"></i>
+                        <span>Thông tin Phiên Mời Bạn Bè (Cấp trên & Cấp dưới)</span>
+                    </span>
+                    <button onclick="runAutoVerification({ manualRefresh: true })" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-medium text-sky-300 flex items-center gap-1 cursor-pointer">
+                        <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+                        <span>Quét lại</span>
+                    </button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">ID Cấp trên (Người mời / Ref ID)</label>
+                        <input type="text" id="input-inviter-id" value="7577500803" onchange="updateSessionIDsFromInputs()" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sky-300 font-mono text-xs focus:outline-none focus:border-sky-500">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">ID Cấp dưới đang kiểm tra (User ID)</label>
+                        <input type="text" id="input-sub-id" placeholder="VD: 555666777" onchange="updateSessionIDsFromInputs()" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white font-mono text-xs focus:outline-none focus:border-sky-500">
+                    </div>
+                </div>
+            </div>
+
+            <!-- THÔNG SỐ CHI TIẾT IP & DEVICE FINGERPRINT SHA-256 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <!-- Thẻ IP & Mạng -->
+                <div class="bg-cyber-card rounded-2xl border border-cyber-border p-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-sky-400 flex items-center gap-1.5">
+                            <i data-lucide="globe" class="w-4 h-4"></i>
+                            <span>Địa chỉ IP & Mạng Cấp Dưới</span>
+                        </span>
+                        <span id="net-source-badge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400">API</span>
+                    </div>
+
+                    <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="text-[10px] text-slate-500 uppercase">Public IP Address</div>
+                            <div id="ui-ip" class="font-mono text-sm sm:text-base font-extrabold text-white truncate">Đang dò IP...</div>
+                        </div>
+                        <button onclick="copyText(currentSessionReport.ip, 'Đã sao chép địa chỉ IP!')" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white cursor-pointer shrink-0">
+                            <i data-lucide="copy" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+
+                    <div class="space-y-2 text-xs">
+                        <div class="flex justify-between gap-2">
+                            <span class="text-slate-400">Nhà mạng (ISP):</span>
+                            <span id="ui-isp" class="text-slate-200 font-medium text-right truncate max-w-[175px]">--</span>
+                        </div>
+                        <div class="flex justify-between gap-2">
+                            <span class="text-slate-400">Khu vực:</span>
+                            <span id="ui-loc" class="text-slate-200 font-medium text-right truncate max-w-[175px]">--</span>
+                        </div>
+                        <div class="flex justify-between gap-2">
+                            <span class="text-slate-400">VPN / Proxy / Hosting:</span>
+                            <span id="ui-vpn" class="font-bold text-right">--</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Thẻ Device Fingerprint SHA-256 -->
+                <div class="bg-cyber-card rounded-2xl border border-cyber-border p-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-amber-400 flex items-center gap-1.5">
+                            <i data-lucide="fingerprint" class="w-4 h-4"></i>
+                            <span>Dấu Vân Tay Thiết Bị</span>
+                        </span>
+                        <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">SHA-256</span>
+                    </div>
+
+                    <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="text-[10px] text-slate-500 uppercase">Device Hash ID</div>
+                            <div id="ui-hash" class="font-mono text-xs sm:text-sm font-extrabold text-amber-400 truncate">Đang băm phần cứng...</div>
+                        </div>
+                        <button onclick="copyText(currentSessionReport.deviceHash, 'Đã sao chép mã thiết bị SHA-256!')" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white cursor-pointer shrink-0">
+                            <i data-lucide="copy" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+
+                    <div class="space-y-2 text-xs">
+                        <div class="flex justify-between gap-2">
+                            <span class="text-slate-400">Hệ điều hành / App:</span>
+                            <span id="ui-os" class="text-slate-200 font-medium text-right truncate max-w-[175px]">--</span>
+                        </div>
+                        <div class="flex justify-between gap-2">
+                            <span class="text-slate-400">Màn hình / CPU / RAM:</span>
+                            <span id="ui-hw" class="font-mono text-slate-200 text-right truncate max-w-[175px]">--</span>
+                        </div>
+                        <div class="flex justify-between gap-2">
+                            <span class="text-slate-400">Đồ họa WebGL:</span>
+                            <span id="ui-gpu" class="text-slate-300 text-right truncate max-w-[175px]">--</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- THANH ĐIỂM RỦI RO & YẾU TỐ PHÂN TÍCH -->
+            <div class="bg-cyber-card rounded-2xl border border-cyber-border p-4 space-y-3">
+                <div class="flex items-center justify-between text-xs">
+                    <span class="font-bold text-white flex items-center gap-1.5">
+                        <i data-lucide="activity" class="w-4 h-4 text-indigo-400"></i>
+                        <span>Chỉ số Rủi ro Gian lận (Risk Score)</span>
+                    </span>
+                    <span id="ui-risk-label" class="font-mono font-extrabold text-emerald-400">0% (An toàn)</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                    <div id="ui-risk-bar" class="h-full bg-emerald-500 transition-all duration-500" style="width: 4%"></div>
+                </div>
+                <div id="ui-risk-tags" class="flex flex-wrap gap-1.5"></div>
+            </div>
+
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- TAB 2: BOT & CODE PYTHON (PYDROID 3)                                  -->
+        <!-- ===================================================================== -->
+        <section id="tab-content-bot" class="hidden space-y-5">
+
+            <!-- FORM CẤU HÌNH BOT TELEGRAM (ĐÃ GẮN SẴN TOKEN & ADMIN ID) -->
+            <div class="bg-cyber-card rounded-2xl border border-cyber-border p-4 sm:p-5 space-y-4">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="flex items-start gap-3">
+                        <div class="p-2.5 rounded-xl bg-sky-500/15 text-sky-400 shrink-0">
+                            <i data-lucide="settings-2" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-sm sm:text-base font-extrabold text-white">Cấu hình Bot Telegram (Đã gắn sẵn)</h2>
+                            <p class="text-xs text-slate-400 mt-0.5">Token Bot & Admin ID của bạn đã được nhúng sẵn vào hệ thống và file Python.</p>
+                        </div>
+                    </div>
+                    <span class="px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-mono font-bold shrink-0">READY</span>
+                </div>
+
+                <div class="space-y-3.5 text-xs sm:text-sm">
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="text-xs font-semibold text-slate-300">1. Telegram Bot Token (@BotFather)</label>
+                            <button type="button" onclick="toggleTokenVisibility()" class="text-[11px] text-sky-400 hover:underline cursor-pointer">Hiện / Ẩn Token</button>
+                        </div>
+                        <input type="text" id="cfg-token" oninput="handleConfigChange()" value="9202222882:AAGYp3JVRjgnpaOipu2UlCkHyFgtyoy-swI" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-emerald-300 font-mono text-xs focus:outline-none focus:border-sky-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">2. Link Mini App GitHub Pages (URL trang web này)</label>
+                        <input type="url" id="cfg-webapp-url" oninput="handleConfigChange()" placeholder="https://username.github.io/ten-repo/" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sky-300 font-mono text-xs focus:outline-none focus:border-sky-500">
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-300 mb-1">3. Admin ID nhận cảnh báo</label>
+                            <input type="text" id="cfg-admin-id" oninput="handleConfigChange()" value="7577500803" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-amber-300 font-mono font-bold text-xs focus:outline-none focus:border-sky-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-300 mb-1">4. Điểm thưởng mời hợp lệ</label>
+                            <input type="number" id="cfg-reward-points" oninput="handleConfigChange()" value="1000" min="1" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-emerald-400 font-mono font-bold text-xs focus:outline-none focus:border-sky-500">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">5. Chế độ kiểm tra chống gian lận</label>
+                        <select id="cfg-check-mode" onchange="handleConfigChange()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs focus:outline-none focus:border-sky-500">
+                            <option value="STRICT">STRICT — Chặn nếu trùng IP HOẶC trùng Thiết bị (Khuyên dùng)</option>
+                            <option value="DEVICE_ONLY">DEVICE_ONLY — Chỉ chặn khi trùng Thiết bị (Cho phép chung Wi-Fi)</option>
+                        </select>
+                    </div>
+
+                    <div class="pt-2 flex flex-wrap items-center gap-2.5">
+                        <button onclick="saveConfigManually()" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-2 shadow-lg shadow-sky-500/20 cursor-pointer transition-all">
+                            <i data-lucide="save" class="w-4 h-4"></i>
+                            <span>Lưu cấu hình</span>
+                        </button>
+                        <button onclick="testSendDirectToAdmin()" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 cursor-pointer transition-all">
+                            <i data-lucide="send" class="w-4 h-4"></i>
+                            <span>Test gửi về Admin (7577500803)</span>
+                        </button>
+                        <button onclick="downloadCurrentHtmlFile()" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-all">
+                            <i data-lucide="file-code" class="w-4 h-4"></i>
+                            <span>Tải file index.html (GitHub Pages)</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- HƯỚNG DẪN CHẠY NHANH TRÊN PYDROID 3 -->
+            <div class="bg-sky-950/25 rounded-2xl border border-sky-500/30 p-4 space-y-2 text-xs text-slate-300">
+                <div class="font-bold text-sky-300 flex items-center gap-1.5">
+                    <i data-lucide="smartphone" class="w-4 h-4"></i>
+                    <span>Hướng dẫn chạy Bot trên điện thoại (Pydroid 3):</span>
+                </div>
+                <ol class="list-decimal list-inside space-y-1 text-slate-300/90 leading-relaxed">
+                    <li>Mở <strong>Pydroid 3</strong> &rarr; vào menu <strong>Pip</strong> &rarr; cài thư viện <code class="text-emerald-300 font-mono">pyTelegramBotAPI</code>.</li>
+                    <li>Bấm nút <strong>"Tải file bot_referral_anticheat.py"</strong> bên dưới để tải code đã gắn sẵn Token & Admin ID <code class="text-amber-300 font-mono">7577500803</code>.</li>
+                    <li>Mở file <code class="text-sky-300 font-mono">bot_referral_anticheat.py</code> trong Pydroid 3 và bấm nút <strong>Play (▶)</strong> để Bot chạy 24/7.</li>
+                </ol>
+            </div>
+
+            <!-- TRÌNH TẠO & TẢI CODE PYTHON (PYDROID 3) -->
+            <div class="bg-cyber-card rounded-2xl border border-cyber-border p-4 sm:p-5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-extrabold text-white flex items-center gap-1.5">
+                            <i data-lucide="terminal" class="w-4 h-4 text-emerald-400"></i>
+                            <span>Mã nguồn Python Bot (bot_referral_anticheat.py)</span>
+                        </h3>
+                        <p class="text-[11px] text-slate-400 mt-0.5">Đã nhúng sẵn Token & Admin ID 7577500803 + Menu nút bấm tiếng Việt</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="copyPythonSource()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 flex items-center gap-1.5 cursor-pointer">
+                            <i data-lucide="copy" class="w-3.5 h-3.5 text-sky-400"></i>
+                            <span>Sao chép Code Python</span>
+                        </button>
+                        <button onclick="downloadPythonSource()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 shadow-lg shadow-emerald-500/20 cursor-pointer">
+                            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                            <span>Tải file bot_referral_anticheat.py</span>
+                        </button>
+                    </div>
+                </div>
+
+                <pre id="python-code-preview" class="p-4 rounded-2xl bg-slate-950 border border-slate-800 text-[11px] sm:text-xs font-mono text-emerald-300 overflow-x-auto leading-relaxed max-h-[460px]"></pre>
+            </div>
+
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- TAB 3: NHẬT KÝ ANTI-CHEAT & DANH SÁCH THIẾT BỊ                        -->
+        <!-- ===================================================================== -->
+        <section id="tab-content-logs" class="hidden space-y-4">
+
+            <!-- THỐNG KÊ NHANH 3 Ô -->
+            <div class="grid grid-cols-3 gap-2.5 sm:gap-4">
+                <div class="bg-cyber-card rounded-2xl border border-cyber-border p-3.5 text-center">
+                    <div class="text-[11px] text-slate-400 font-medium">Tổng lượt check</div>
+                    <div id="stat-total" class="text-lg sm:text-2xl font-extrabold text-white font-mono mt-0.5">0</div>
+                </div>
+                <div class="bg-cyber-card rounded-2xl border border-emerald-500/30 p-3.5 text-center">
+                    <div class="text-[11px] text-emerald-400 font-medium">Hợp lệ</div>
+                    <div id="stat-valid" class="text-lg sm:text-2xl font-extrabold text-emerald-400 font-mono mt-0.5">0</div>
+                </div>
+                <div class="bg-cyber-card rounded-2xl border border-rose-500/30 p-3.5 text-center">
+                    <div class="text-[11px] text-rose-400 font-medium">Gian lận bị chặn</div>
+                    <div id="stat-fraud" class="text-lg sm:text-2xl font-extrabold text-rose-400 font-mono mt-0.5">0</div>
+                </div>
+            </div>
+
+            <!-- THANH CÔNG CỤ NHẬT KÝ -->
+            <div class="bg-cyber-card rounded-2xl border border-cyber-border p-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-sm font-bold text-white">Lịch sử Kiểm tra Thiết bị & IP Cấp dưới</h2>
+                    <p class="text-[11px] text-slate-400">Đối chiếu tự động mọi lượt đăng ký để ngăn chặn tạo tài khoản ảo</p>
+                </div>
+                <button onclick="handleResetLogs()" class="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    <span id="reset-btn-label">Xóa dữ liệu test (Reset Database)</span>
+                </button>
+            </div>
+
+            <!-- DANH SÁCH LỊCH SỬ -->
+            <div id="logs-table-wrapper" class="space-y-3"></div>
+
+        </section>
+
+    </main>
+
+    <script>
+        // =========================================================================
+        // 1. CẤU HÌNH MẶC ĐỊNH ĐƯỢC GẮN SẴN CỦA NGƯỜI DÙNG
+        // =========================================================================
+        const DEFAULT_BOT_TOKEN = "9202222882:AAGYp3JVRjgnpaOipu2UlCkHyFgtyoy-swI";
+        const DEFAULT_ADMIN_ID = "7577500803";
+        const DEFAULT_REWARD_POINTS = 1000;
+        const DEFAULT_CHECK_MODE = "STRICT"; // "STRICT" | "DEVICE_ONLY"
+
+        const LS_LOGS_KEY = 'ref_shield_v3_logs';
+        const LS_CONFIG_KEY = 'ref_shield_v3_config';
+
+        const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+
+        let activeSession = {
+            subId: '',
+            subName: '',
+            subUsername: '',
+            inviterId: DEFAULT_ADMIN_ID,
+            isInsideTelegram: false
+        };
+
+        let currentSessionReport = {};
+        let countdownInterval = null;
+        let resetConfirmTimer = null;
+
+        // =========================================================================
+        // 2. KHỞI TẠO CẤU HÌNH & PHIÊN TELEGRAM WEBAPP
+        // =========================================================================
+        function ensureDefaultConfig() {
+            const currentUrl = window.location.href.split('?')[0];
+            let saved = {};
+            try {
+                saved = JSON.parse(localStorage.getItem(LS_CONFIG_KEY) || '{}');
+            } catch (e) {
+                saved = {};
+            }
+
+            const merged = {
+                botToken: saved.botToken || DEFAULT_BOT_TOKEN,
+                adminId: saved.adminId || DEFAULT_ADMIN_ID,
+                webAppUrl: saved.webAppUrl || currentUrl,
+                rewardPoints: saved.rewardPoints || DEFAULT_REWARD_POINTS,
+                checkMode: saved.checkMode || DEFAULT_CHECK_MODE
+            };
+
+            localStorage.setItem(LS_CONFIG_KEY, JSON.stringify(merged));
+            return merged;
+        }
+
+        function getConfig() {
+            return ensureDefaultConfig();
+        }
+
+        function initSession() {
+            const cfg = getConfig();
+            const params = new URLSearchParams(window.location.search);
+            const urlRef = params.get('ref') || params.get('start') || params.get('tgWebAppStartParam') || '';
+
+            if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
+                tg.ready();
+                tg.expand();
+                try {
+                    tg.setHeaderColor('#060913');
+                    tg.setBackgroundColor('#060913');
+                } catch (e) {}
+
+                const u = tg.initDataUnsafe.user;
+                activeSession = {
+                    subId: String(u.id),
+                    subName: [u.first_name, u.last_name].filter(Boolean).join(' ') || 'Người dùng Telegram',
+                    subUsername: u.username ? `@${u.username}` : 'Không username',
+                    inviterId: String(tg.initDataUnsafe.start_param || urlRef || cfg.adminId),
+                    isInsideTelegram: true
+                };
+
+                const envBadge = document.getElementById('env-badge');
+                envBadge.innerText = 'TELEGRAM MINI APP';
+                envBadge.className = 'px-1.5 py-0.5 text-[10px] font-mono font-bold rounded bg-sky-500/20 text-sky-300 border border-sky-500/40';
+            } else {
+                let storedSubId = sessionStorage.getItem('rs_v3_sim_sub_id');
+                if (!storedSubId) {
+                    storedSubId = String(Math.floor(100000000 + Math.random() * 899999999));
+                    sessionStorage.setItem('rs_v3_sim_sub_id', storedSubId);
+                }
+
+                activeSession = {
+                    subId: params.get('uid') || storedSubId,
+                    subName: 'Cấp dưới (Phiên hiện tại)',
+                    subUsername: `@user_${storedSubId.slice(-4)}`,
+                    inviterId: urlRef || cfg.adminId,
+                    isInsideTelegram: false
+                };
+            }
+
+            document.getElementById('input-inviter-id').value = activeSession.inviterId;
+            document.getElementById('input-sub-id').value = activeSession.subId;
+            syncHeaderUI();
+        }
+
+        function syncHeaderUI() {
+            document.getElementById('header-sub-info').innerText = `${activeSession.subName} (${activeSession.subUsername}) • ID: ${activeSession.subId}`;
+            document.getElementById('header-inviter-badge').innerText = activeSession.inviterId ? `#${activeSession.inviterId}` : `#${DEFAULT_ADMIN_ID}`;
+        }
+
+        function updateSessionIDsFromInputs() {
+            const cfg = getConfig();
+            activeSession.inviterId = document.getElementById('input-inviter-id').value.trim() || cfg.adminId;
+            activeSession.subId = document.getElementById('input-sub-id').value.trim() || activeSession.subId;
+            syncHeaderUI();
+            runAutoVerification({ manualRefresh: true });
+        }
+
+        function updateStepProgress(stepNum, percent, labelText) {
+            document.getElementById('step-status-text').innerText = labelText;
+            document.getElementById('step-percent-text').innerText = `${percent}%`;
+            document.getElementById('step-progress-bar').style.width = `${percent}%`;
+
+            for (let i = 1; i <= 4; i++) {
+                const pill = document.getElementById(`step-pill-${i}`);
+                if (i < stepNum) {
+                    pill.className = 'py-1 px-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 truncate';
+                } else if (i === stepNum) {
+                    pill.className = 'py-1 px-1 rounded-lg bg-sky-500/25 text-sky-300 border border-sky-400/50 font-bold truncate';
+                } else {
+                    pill.className = 'py-1 px-1 rounded-lg bg-slate-900 text-slate-500 border border-slate-800 truncate';
+                }
+            }
+        }
+
+        // =========================================================================
+        // 3. LẤY IP ĐA NGUỒN (ipwho.is -> ipapi.co -> api.ipify.org)
+        // =========================================================================
+        async function fetchPublicIPMultiFallback() {
+            try {
+                const res = await fetch('https://ipwho.is/');
+                if (!res.ok) throw new Error('ipwho.is HTTP error');
+                const data = await res.json();
+                if (!data.success) throw new Error(data.message || 'ipwho.is failed');
+
+                const isVpn = Boolean(data.security?.vpn);
+                const isProxy = Boolean(data.security?.proxy);
+                const isTor = Boolean(data.security?.tor);
+                const isHosting = Boolean(data.security?.hosting);
+
+                return {
+                    ip: data.ip,
+                    isp: data.connection?.isp || data.connection?.org || 'Không rõ ISP',
+                    location: [data.city || data.region, data.country].filter(Boolean).join(', ') || 'Không rõ',
+                    isProxyOrVpn: isVpn || isProxy || isTor || isHosting,
+                    proxyDetails: [isVpn && 'VPN', isProxy && 'Proxy', isTor && 'Tor', isHosting && 'Datacenter/Hosting'].filter(Boolean).join('/'),
+                    source: 'ipwho.is'
+                };
+            } catch (e1) {
+                try {
+                    const res2 = await fetch('https://ipapi.co/json/');
+                    if (!res2.ok) throw new Error('ipapi.co HTTP error');
+                    const d2 = await res2.json();
+                    if (d2.error) throw new Error('ipapi.co rate limit');
+
+                    return {
+                        ip: d2.ip,
+                        isp: d2.org || 'Không rõ ISP',
+                        location: [d2.city || d2.region, d2.country_name].filter(Boolean).join(', ') || 'Không rõ',
+                        isProxyOrVpn: false,
+                        proxyDetails: '',
+                        source: 'ipapi.co'
+                    };
+                } catch (e2) {
+                    try {
+                        const res3 = await fetch('https://api.ipify.org?format=json');
+                        if (!res3.ok) throw new Error('ipify HTTP error');
+                        const d3 = await res3.json();
+                        return {
+                            ip: d3.ip,
+                            isp: 'Xác định qua IPify',
+                            location: 'Việt Nam / Quốc tế',
+                            isProxyOrVpn: false,
+                            proxyDetails: '',
+                            source: 'ipify.org'
+                        };
+                    } catch (e3) {
+                        return {
+                            ip: '127.0.0.1 (Offline)',
+                            isp: 'Lỗi kết nối mạng',
+                            location: 'Không xác định',
+                            isProxyOrVpn: false,
+                            proxyDetails: '',
+                            source: 'Offline',
+                            isOffline: true
+                        };
+                    }
+                }
+            }
+        }
+
+        // =========================================================================
+        // 4. TẠO DEVICE FINGERPRINT SHA-256 (CANVAS + WEBGL + PHẦN CỨNG + FONT)
+        // =========================================================================
+        async function computeSHA256(str) {
+            const buf = new TextEncoder().encode(str);
+            const hashBuf = await crypto.subtle.digest('SHA-256', buf);
+            return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+        }
+
+        function getFontSignature() {
+            const base = ['monospace', 'sans-serif', 'serif'];
+            const fonts = ['Roboto', 'Arial', 'Helvetica Neue', 'Times New Roman', 'Courier New', 'Georgia', 'Verdana', 'Tahoma', 'Segoe UI'];
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return '';
+
+            const sample = 'mmmmmmmmmmlli123@#';
+            const baseW = {};
+            base.forEach(f => { ctx.font = `64px ${f}`; baseW[f] = ctx.measureText(sample).width; });
+
+            return fonts.filter(font => base.some(b => {
+                ctx.font = `64px "${font}", ${b}`;
+                return ctx.measureText(sample).width !== baseW[b];
+            })).join(',');
+        }
+
+        async function generateDeviceFingerprint() {
+            const ua = navigator.userAgent || '';
+
+            let os = 'Unknown OS';
+            if (/Android ([0-9.]+)/i.test(ua)) os = `Android ${ua.match(/Android ([0-9.]+)/i)[1]}`;
+            else if (/iPhone OS ([0-9_]+)/i.test(ua)) os = `iOS ${ua.match(/iPhone OS ([0-9_]+)/i)[1].replace(/_/g, '.')}`;
+            else if (/Windows NT 10.0/i.test(ua)) os = 'Windows 10/11';
+            else if (/Mac OS X/i.test(ua)) os = 'macOS';
+            else if (/Linux/i.test(ua)) os = 'Linux';
+
+            let app = 'Browser';
+            if (/Telegram/i.test(ua)) app = 'Telegram';
+            else if (/Edg\//i.test(ua)) app = 'Edge';
+            else if (/Chrome\//i.test(ua)) app = 'Chrome';
+            else if (/Safari\//i.test(ua)) app = 'Safari';
+            else if (/Firefox\//i.test(ua)) app = 'Firefox';
+
+            const screenRes = `${screen.width}x${screen.height}@${window.devicePixelRatio || 1}x`;
+            const cores = navigator.hardwareConcurrency || '?';
+            const ram = navigator.deviceMemory || '?';
+            const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+            const lang = navigator.language || '';
+            const fonts = getFontSignature();
+
+            let canvasSig = '';
+            try {
+                const c = document.createElement('canvas');
+                c.width = 240;
+                c.height = 50;
+                const ctx = c.getContext('2d');
+                ctx.textBaseline = 'top';
+                ctx.font = '14px Arial';
+                ctx.fillStyle = '#0ea5e9';
+                ctx.fillRect(100, 4, 80, 20);
+                ctx.fillStyle = '#f59e0b';
+                ctx.fillText('RefShield-v3.0🛡️', 5, 12);
+                canvasSig = c.toDataURL();
+            } catch (e) {}
+
+            let glVendor = '';
+            let glRenderer = 'Unknown GPU';
+            try {
+                const glC = document.createElement('canvas');
+                const gl = glC.getContext('webgl') || glC.getContext('experimental-webgl');
+                if (gl) {
+                    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+                    if (ext) {
+                        glVendor = gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) || '';
+                        glRenderer = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || 'Unknown GPU';
+                    }
+                }
+            } catch (e) {}
+
+            const rawMaterial = [ua, screenRes, cores, ram, tz, lang, fonts, glVendor, glRenderer, canvasSig].join('||');
+            const hash = await computeSHA256(rawMaterial);
+
+            return {
+                deviceHash: hash,
+                osApp: `${os} (${app})`,
+                hwSummary: `${screen.width}x${screen.height} • ${cores}C / ${ram}GB`,
+                gpu: glRenderer
+            };
+        }
+
+        // =========================================================================
+        // 5. LUỒNG AUTO-CHECK 4 BƯỚC & BẮN CẢNH BÁO TELEGRAM TỰ ĐỘNG
+        // =========================================================================
+        function getLogs() {
+            try { return JSON.parse(localStorage.getItem(LS_LOGS_KEY) || '[]'); }
+            catch (e) { return []; }
+        }
+
+        function saveLogs(logs) {
+            localStorage.setItem(LS_LOGS_KEY, JSON.stringify(logs));
+            renderLogsTab();
+        }
+
+        async function runAutoVerification(options = {}) {
+            const { manualRefresh = false, simulatedSub = null, forceNewDeviceSim = false } = options;
+
+            if (countdownInterval) clearInterval(countdownInterval);
+            setHeroScanningState();
+
+            // Bước 1: Phiên Telegram
+            updateStepProgress(1, 25, 'Bước 1/4: Đang đọc phiên Telegram & ID Cấp trên / Cấp dưới...');
+
+            // Bước 2: Quét IP công cộng
+            updateStepProgress(2, 50, 'Bước 2/4: Đang quét IP công cộng, nhà mạng ISP & VPN/Proxy...');
+            const netData = await fetchPublicIPMultiFallback();
+
+            // Bước 3: Băm dấu vân tay thiết bị
+            updateStepProgress(3, 75, 'Bước 3/4: Đang băm dấu vân tay phần cứng SHA-256...');
+            const devData = await generateDeviceFingerprint();
+
+            // Bước 4: Đối chiếu CSDL
+            updateStepProgress(4, 100, 'Bước 4/4: Hoàn tất đối chiếu lịch sử thiết bị & IP!');
+            for (let i = 1; i <= 4; i++) {
+                document.getElementById(`step-pill-${i}`).className = 'py-1 px-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 truncate';
+            }
+
+            let finalIp = netData.ip;
+            let finalHash = devData.deviceHash;
+            let targetSub = simulatedSub || {
+                id: activeSession.subId,
+                name: activeSession.subName,
+                username: activeSession.subUsername
+            };
+
+            if (forceNewDeviceSim) {
+                finalIp = `14.161.${Math.floor(10 + Math.random() * 230)}.${Math.floor(1 + Math.random() * 254)}`;
+                finalHash = await computeSHA256(`NEW_DEVICE_${Date.now()}_${Math.random()}`);
+            }
+
+            // Hiển thị thông số lên UI
+            document.getElementById('net-source-badge').innerText = netData.source;
+            document.getElementById('ui-ip').innerText = finalIp;
+            document.getElementById('ui-isp').innerText = netData.isp;
+            document.getElementById('ui-loc').innerText = netData.location;
+
+            const vpnEl = document.getElementById('ui-vpn');
+            if (netData.isProxyOrVpn && !forceNewDeviceSim) {
+                vpnEl.innerText = `Cảnh báo (${netData.proxyDetails})`;
+                vpnEl.className = 'font-bold text-right text-amber-400';
+            } else {
+                vpnEl.innerText = 'Sạch (IP Thật)';
+                vpnEl.className = 'font-bold text-right text-emerald-400';
+            }
+
+            document.getElementById('ui-hash').innerText = `${finalHash.slice(0, 12)}...${finalHash.slice(-8)}`;
+            document.getElementById('ui-os').innerText = forceNewDeviceSim ? 'Android 14 (Telegram)' : devData.osApp;
+            document.getElementById('ui-hw').innerText = forceNewDeviceSim ? '1080x2400 • 8C / 8GB' : devData.hwSummary;
+            document.getElementById('ui-gpu').innerText = forceNewDeviceSim ? 'Adreno (TM) 740' : devData.gpu;
+
+            // Đối chiếu với cơ sở dữ liệu lịch sử & Cấp trên
+            const cfg = getConfig();
+            const logs = getLogs();
+            const inviterId = activeSession.inviterId || cfg.adminId;
+
+            let riskScore = 0;
+            const riskTags = [];
+            const fraudReasons = [];
+
+            // 1. Tự mời chính mình
+            if (inviterId && inviterId === targetSub.id) {
+                riskScore = 100;
+                riskTags.push({ text: 'Tự mời chính mình', type: 'danger' });
+                fraudReasons.push(`Cấp dưới (${targetSub.id}) tự bấm link mời của chính mình!`);
+            }
+
+            // 2. Trùng Device Fingerprint với User ID khác
+            const dupDevice = logs.find(item => item.deviceHash === finalHash && item.subId !== targetSub.id);
+            if (dupDevice) {
+                riskScore += 85;
+                riskTags.push({ text: 'Trùng Thiết bị (SHA-256)', type: 'danger' });
+                const isSameAsInviter = inviterId && dupDevice.subId === inviterId;
+                fraudReasons.push(
+                    isSameAsInviter
+                        ? `Cấp dưới dùng chung thiết bị với chính Cấp trên (ID: ${inviterId})!`
+                        : `Trùng thiết bị với tài khoản [${dupDevice.subName} - ID: ${dupDevice.subId}].`
+                );
+            }
+
+            // 3. Trùng địa chỉ IP (Nếu chế độ STRICT)
+            const dupIp = logs.find(item => item.ip === finalIp && !netData.isOffline && item.subId !== targetSub.id);
+            if (dupIp && cfg.checkMode === 'STRICT') {
+                riskScore += 60;
+                riskTags.push({ text: 'Trùng địa chỉ IP', type: 'danger' });
+                fraudReasons.push(`Trùng địa chỉ IP (${finalIp}) với tài khoản [${dupIp.subName} - ID: ${dupIp.subId}].`);
+            } else if (dupIp && cfg.checkMode === 'DEVICE_ONLY') {
+                riskScore += 15;
+                riskTags.push({ text: 'Chung Wi-Fi/IP (Cho phép)', type: 'warn' });
+            }
+
+            // 4. VPN / Proxy / Datacenter
+            if (netData.isProxyOrVpn && !forceNewDeviceSim) {
+                riskScore += 40;
+                riskTags.push({ text: `Dùng ${netData.proxyDetails}`, type: 'warn' });
+                fraudReasons.push(`Phát hiện kết nối ẩn danh qua ${netData.proxyDetails} (${netData.isp}).`);
+            }
+
+            riskScore = Math.min(100, riskScore);
+            const isFraud = fraudReasons.length > 0 || riskScore >= 50;
+
+            renderRiskMeter(riskScore, riskTags);
+
+            const record = {
+                id: Date.now(),
+                timestamp: new Date().toLocaleString('vi-VN', { hour12: false }),
+                subId: targetSub.id,
+                subName: targetSub.name,
+                subUsername: targetSub.username,
+                inviterId: inviterId || cfg.adminId,
+                ip: finalIp,
+                isp: netData.isp,
+                location: netData.location,
+                deviceHash: finalHash,
+                os: forceNewDeviceSim ? 'Android 14 (Telegram)' : devData.osApp,
+                riskScore,
+                isFraud,
+                fraudReasons,
+                notifiedInviter: false
+            };
+
+            currentSessionReport = record;
+
+            const existingIdx = logs.findIndex(x => x.subId === record.subId);
+            if (existingIdx === -1 || simulatedSub) {
+                logs.unshift(record);
+            }
+
+            if (isFraud) {
+                setHeroFraudState(record);
+                const sentOk = await sendInstantFraudAlertToTelegram(record);
+                record.notifiedInviter = sentOk;
+                saveLogs(logs);
+            } else {
+                setHeroValidState(record, cfg.rewardPoints);
+                saveLogs(logs);
+                await syncValidReferralToTelegram(record, cfg);
+            }
+
+            if (manualRefresh) {
+                showToast('Đã hoàn tất quét lại IP & Thiết bị!', 'success');
+            }
+        }
+
+        // Giả lập Cấp dưới bấm /start
+        async function simulateSubordinateStart(isCloneAttempt) {
+            const randomSubId = String(Math.floor(600000000 + Math.random() * 399999999));
+            const simUser = {
+                id: randomSubId,
+                name: isCloneAttempt ? `Cấp dưới Clone #${randomSubId.slice(-3)}` : `Cấp dưới Mới #${randomSubId.slice(-3)}`,
+                username: isCloneAttempt ? `@clone_${randomSubId.slice(-4)}` : `@newbie_${randomSubId.slice(-4)}`
+            };
+
+            document.getElementById('input-sub-id').value = simUser.id;
+            activeSession.subId = simUser.id;
+            activeSession.subName = simUser.name;
+            activeSession.subUsername = simUser.username;
+            syncHeaderUI();
+
+            showToast(
+                isCloneAttempt
+                    ? `Đang giả lập ${simUser.name} bấm /start trên CÙNG MÁY/IP...`
+                    : `Đang giả lập ${simUser.name} bấm /start trên MÁY & IP MỚI...`,
+                isCloneAttempt ? 'warning' : 'info'
+            );
+
+            await runAutoVerification({
+                simulatedSub: simUser,
+                forceNewDeviceSim: !isCloneAttempt
+            });
+        }
+
+        // =========================================================================
+        // 6. GỬI CẢNH BÁO GIAN LẬN & THÔNG BÁO QUA TELEGRAM BOT API
+        // =========================================================================
+        async function sendTelegramMessageAPI(botToken, chatId, markdownText) {
+            try {
+                const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        chat_id: chatId,
+                        text: markdownText,
+                        parse_mode: 'Markdown'
+                    })
+                });
+                const json = await res.json();
+                return { ok: Boolean(json.ok), description: json.description || '' };
+            } catch (err) {
+                return { ok: false, description: err.message || 'Network error' };
+            }
+        }
+
+        async function sendInstantFraudAlertToTelegram(record) {
+            const cfg = getConfig();
+            const statusEl = document.getElementById('supervisor-notify-status');
+
+            sendWebAppDataPayload(record);
+
+            const recipients = new Set();
+            if (record.inviterId) recipients.add(String(record.inviterId));
+            if (cfg.adminId) recipients.add(String(cfg.adminId));
+
+            statusEl.innerText = 'Đang bắn cảnh báo tới Telegram...';
+            statusEl.className = 'font-mono font-bold text-sky-300';
+
+            const reasonSummary = record.fraudReasons.join('; ') || 'Trùng thiết bị / địa chỉ IP';
+            const alertMessage = [
+                `🚨 *CẢNH BÁO GIAN LẬN TỪ REFERRAL SHIELD:*`,
+                `Bạn đang gian lận! Cấp dưới *[${record.subName} - ID: ${record.subId}]* vừa bấm /start nhưng bị phát hiện:`,
+                `⚠️ *Lý do:* ${reasonSummary}`,
+                ``,
+                `👤 *Cấp trên (Ref ID):* \`${record.inviterId}\``,
+                `🌐 *IP Cấp dưới:* \`${record.ip}\` (${record.location})`,
+                `📱 *Mã thiết bị:* \`${record.deviceHash.slice(0, 16)}...\``,
+                `📊 *Điểm rủi ro:* ${record.riskScore}/100%`,
+                ``,
+                `❌ *Hệ thống đã TỪ CHỐI cộng điểm thưởng!*`
+            ].join('\n');
+
+            let successCount = 0;
+            let lastError = '';
+
+            for (const chatId of recipients) {
+                const result = await sendTelegramMessageAPI(cfg.botToken, chatId, alertMessage);
+                if (result.ok) {
+                    successCount++;
+                } else {
+                    lastError = result.description;
+                }
+            }
+
+            if (successCount > 0) {
+                statusEl.innerText = `✓ Đã gửi thành công tới Telegram (${successCount}/${recipients.size} người nhận)!`;
+                statusEl.className = 'font-mono font-bold text-emerald-300';
+                showToast('🚨 Đã bắn tin nhắn cảnh báo gian lận về Telegram!', 'error');
+                return true;
+            } else {
+                statusEl.innerText = `Lỗi gửi API: ${lastError || 'Chat ID chưa bấm /start với Bot'}`;
+                statusEl.className = 'font-mono font-bold text-amber-300';
+                showToast(`⚠️ Telegram API: ${lastError || 'Hãy nhắn /start cho Bot trước!'}`, 'warning');
+                return false;
+            }
+        }
+
+        async function syncValidReferralToTelegram(record, cfg) {
+            const syncTextEl = document.getElementById('valid-sync-text');
+            const timerBadge = document.getElementById('countdown-timer-badge');
+
+            sendWebAppDataPayload(record);
+
+            if (cfg.botToken && record.inviterId) {
+                const msg = [
+                    `🎉 *LƯỢT MỜI BẠN BÈ HỢP LỆ!*`,
+                    `👤 Cấp dưới: *${record.subName}* (\`${record.subId}\`)`,
+                    `🌐 IP sạch: \`${record.ip}\` (${record.location})`,
+                    `📱 Thiết bị mới: \`${record.deviceHash.slice(0, 16)}...\``,
+                    `💰 Thưởng: *+${cfg.rewardPoints} điểm* đã được duyệt!`
+                ].join('\n');
+
+                const res = await sendTelegramMessageAPI(cfg.botToken, record.inviterId, msg);
+                if (res.ok) {
+                    syncTextEl.innerText = `Đã báo cộng +${cfg.rewardPoints} điểm cho Cấp trên (#${record.inviterId}) qua Telegram!`;
+                } else {
+                    syncTextEl.innerText = `Xác minh hợp lệ! (Lưu ý: ID #${record.inviterId} cần bấm /start với Bot để nhận tin nhắn).`;
+                }
+            }
+
+            let secondsLeft = 3;
+            timerBadge.innerText = `Hoàn tất (${secondsLeft}s)`;
+            countdownInterval = setInterval(() => {
+                secondsLeft--;
+                if (secondsLeft > 0) {
+                    timerBadge.innerText = `Hoàn tất (${secondsLeft}s)`;
+                } else {
+                    clearInterval(countdownInterval);
+                    timerBadge.innerText = '✓ Đã hoàn tất';
+                }
+            }, 1000);
+        }
+
+        // Gửi tin nhắn Test thẳng tới Admin 7577500803
+        async function testSendDirectToAdmin() {
+            const cfg = getConfig();
+            const adminTarget = cfg.adminId || DEFAULT_ADMIN_ID;
+            const ipNow = currentSessionReport.ip || 'Đang dò...';
+            const hashNow = currentSessionReport.deviceHash ? `${currentSessionReport.deviceHash.slice(0, 16)}...` : 'Đang tạo...';
+
+            showToast(`Đang gửi tin nhắn kiểm tra tới Admin (${adminTarget})...`, 'info');
+
+            const testMsg = [
+                `✅ *KẾT NỐI REFERRAL SHIELD v3.0 THÀNH CÔNG!*`,
+                `👑 *Admin ID:* \`${adminTarget}\``,
+                `🤖 *Trạng thái Bot:* Hoạt động tốt`,
+                `🌐 *IP thiết bị hiện tại:* \`${ipNow}\``,
+                `📱 *Device Hash:* \`${hashNow}\``,
+                `🛡️ *Chế độ Anti-Cheat:* \`${cfg.checkMode}\` (+${cfg.rewardPoints} điểm/ref)`
+            ].join('\n');
+
+            const res = await sendTelegramMessageAPI(cfg.botToken, adminTarget, testMsg);
+            if (res.ok) {
+                showToast(`🎉 Thành công! Hãy kiểm tra tin nhắn Telegram của Admin (${adminTarget}).`, 'success');
+            } else {
+                showToast(`❌ Lỗi Telegram API: ${res.description}. Hãy mở Bot trên Telegram và bấm /start trước!`, 'error');
+            }
+        }
+
+        function sendWebAppDataPayload(record) {
+            if (!tg || !tg.initData) return;
+            try {
+                const payload = {
+                    type: 'anticheat_verify',
+                    sub_id: record.subId,
+                    sub_name: record.subName,
+                    inviter_id: record.inviterId,
+                    ip: record.ip,
+                    device_hash: record.deviceHash,
+                    risk_score: record.riskScore,
+                    is_fraud: record.isFraud,
+                    reasons: record.fraudReasons
+                };
+                tg.sendData(JSON.stringify(payload));
+            } catch (e) {}
+        }
+
+        // =========================================================================
+        // 7. CẬP NHẬT GIAO DIỆN TRẠNG THÁI (SCANNING / VALID / FRAUD)
+        // =========================================================================
+        function setHeroScanningState() {
+            const card = document.getElementById('hero-status-card');
+            card.className = 'relative overflow-hidden rounded-3xl border border-sky-500/40 bg-gradient-to-br from-cyber-card via-cyber-panel to-sky-950/30 p-5 sm:p-6 shadow-2xl transition-all duration-300';
+            document.getElementById('laser-scanner').classList.remove('hidden');
+
+            const iconWrap = document.getElementById('hero-icon-wrapper');
+            iconWrap.className = 'w-14 h-14 rounded-2xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-400 shrink-0';
+            iconWrap.innerHTML = '<i data-lucide="loader-2" class="w-7 h-7 animate-spin"></i>';
+
+            const pill = document.getElementById('hero-pill');
+            pill.className = 'px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-sky-500/20 text-sky-300 border border-sky-400/30';
+            pill.innerText = 'ĐANG TỰ ĐỘNG QUÉT BẢO MẬT...';
+
+            document.getElementById('hero-title').innerText = 'Đang kiểm tra IP & Dấu vân tay thiết bị cấp dưới...';
+            document.getElementById('hero-subtitle').innerText = 'Vui lòng chờ giây lát để hệ thống đối chiếu dữ liệu chống gian lận.';
+            document.getElementById('hero-risk-badge').innerText = 'Risk: --%';
+            document.getElementById('valid-countdown-box').classList.add('hidden');
+            document.getElementById('fraud-banner-box').classList.add('hidden');
+            lucide.createIcons({ root: card });
+        }
+
+        function setHeroValidState(record, rewardPoints) {
+            const card = document.getElementById('hero-status-card');
+            card.className = 'relative overflow-hidden rounded-3xl border-2 border-emerald-500/60 bg-gradient-to-br from-cyber-card via-emerald-950/25 to-emerald-950/50 p-5 sm:p-6 shadow-2xl shadow-emerald-950/30 transition-all duration-300';
+            document.getElementById('laser-scanner').classList.add('hidden');
+
+            const iconWrap = document.getElementById('hero-icon-wrapper');
+            iconWrap.className = 'w-14 h-14 rounded-2xl bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center text-emerald-400 shrink-0';
+            iconWrap.innerHTML = '<i data-lucide="shield-check" class="w-8 h-8"></i>';
+
+            const pill = document.getElementById('hero-pill');
+            pill.className = 'px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-emerald-500/25 text-emerald-300 border border-emerald-400/40';
+            pill.innerText = 'HỢP LỆ — ĐÃ DUYỆT CỘNG ĐIỂM';
+
+            document.getElementById('hero-title').innerText = `Hợp lệ! Duyệt +${rewardPoints} điểm cho Cấp trên`;
+            document.getElementById('hero-subtitle').innerText = `Thiết bị và IP của ${record.subName} (${record.subId}) hoàn toàn mới và không trùng lặp.`;
+
+            const riskBadge = document.getElementById('hero-risk-badge');
+            riskBadge.innerText = `Risk: ${record.riskScore}%`;
+            riskBadge.className = 'text-xs font-mono font-extrabold text-emerald-400';
+
+            document.getElementById('valid-countdown-box').classList.remove('hidden');
+            document.getElementById('fraud-banner-box').classList.add('hidden');
+            lucide.createIcons({ root: card });
+        }
+
+        function setHeroFraudState(record) {
+            const card = document.getElementById('hero-status-card');
+            card.className = 'relative overflow-hidden rounded-3xl border-2 border-rose-500 bg-gradient-to-br from-rose-950/70 via-cyber-card to-rose-950/90 p-5 sm:p-6 shadow-2xl shadow-rose-950/60 transition-all duration-300';
+            document.getElementById('laser-scanner').classList.add('hidden');
+
+            const iconWrap = document.getElementById('hero-icon-wrapper');
+            iconWrap.className = 'w-14 h-14 rounded-2xl bg-rose-500/25 border border-rose-400/60 flex items-center justify-center text-rose-400 shrink-0';
+            iconWrap.innerHTML = '<i data-lucide="shield-alert" class="w-8 h-8"></i>';
+
+            const pill = document.getElementById('hero-pill');
+            pill.className = 'px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-rose-500 text-white shadow-md';
+            pill.innerText = 'GIAN LẬN — TỪ CHỐI CỘNG ĐIỂM';
+
+            document.getElementById('hero-title').innerText = `Cảnh báo: Bạn đang gian lận (${record.subName})!`;
+            document.getElementById('hero-subtitle').innerText = 'Phát hiện trùng IP hoặc Thiết bị khi bấm /start. Hệ thống đã bắn cảnh báo tới Cấp trên & Admin!';
+
+            const riskBadge = document.getElementById('hero-risk-badge');
+            riskBadge.innerText = `Risk: ${record.riskScore}%`;
+            riskBadge.className = 'text-xs font-mono font-extrabold text-rose-400';
+
+            document.getElementById('fraud-reasons-ul').innerHTML = record.fraudReasons.map(r => `<li>${r}</li>`).join('');
+            document.getElementById('valid-countdown-box').classList.add('hidden');
+            document.getElementById('fraud-banner-box').classList.remove('hidden');
+            lucide.createIcons({ root: card });
+        }
+
+        function renderRiskMeter(score, tags) {
+            const bar = document.getElementById('ui-risk-bar');
+            const label = document.getElementById('ui-risk-label');
+            const tagsBox = document.getElementById('ui-risk-tags');
+
+            bar.style.width = `${Math.max(5, score)}%`;
+            if (score >= 50) {
+                bar.className = 'h-full bg-rose-500 transition-all duration-500';
+                label.className = 'font-mono font-extrabold text-rose-400';
+                label.innerText = `${score}% (Gian lận - Chặn thưởng)`;
+            } else if (score > 0) {
+                bar.className = 'h-full bg-amber-500 transition-all duration-500';
+                label.className = 'font-mono font-extrabold text-amber-400';
+                label.innerText = `${score}% (Cảnh báo nhẹ)`;
+            } else {
+                bar.className = 'h-full bg-emerald-500 transition-all duration-500';
+                label.className = 'font-mono font-extrabold text-emerald-400';
+                label.innerText = `0% (An toàn tuyệt đối)`;
+            }
+
+            if (tags.length === 0) {
+                tagsBox.innerHTML = `
+                    <span class="text-[11px] px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">✓ Thiết bị duy nhất</span>
+                    <span class="text-[11px] px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">✓ IP chưa từng đăng ký</span>
+                    <span class="text-[11px] px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">✓ Không dùng VPN/Proxy</span>
+                `;
+            } else {
+                tagsBox.innerHTML = tags.map(t => {
+                    const cls = t.type === 'danger'
+                        ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                        : 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+                    return `<span class="text-[11px] px-2.5 py-1 rounded-lg border ${cls}">⚠️ ${t.text}</span>`;
+                }).join('');
+            }
+        }
+
+        // =========================================================================
+        // 8. TAB 2: CẤU HÌNH BOT & TRÌNH SINH CODE PYTHON PYDROID 3
+        // =========================================================================
+        function loadConfigToInputs() {
+            const cfg = getConfig();
+            document.getElementById('cfg-token').value = cfg.botToken;
+            document.getElementById('cfg-webapp-url').value = cfg.webAppUrl;
+            document.getElementById('cfg-admin-id').value = cfg.adminId;
+            document.getElementById('cfg-reward-points').value = cfg.rewardPoints;
+            document.getElementById('cfg-check-mode').value = cfg.checkMode;
+            generatePythonBotCode();
+        }
+
+        function handleConfigChange() {
+            const cfg = {
+                botToken: document.getElementById('cfg-token').value.trim() || DEFAULT_BOT_TOKEN,
+                webAppUrl: document.getElementById('cfg-webapp-url').value.trim() || window.location.href.split('?')[0],
+                adminId: document.getElementById('cfg-admin-id').value.trim() || DEFAULT_ADMIN_ID,
+                rewardPoints: parseInt(document.getElementById('cfg-reward-points').value, 10) || DEFAULT_REWARD_POINTS,
+                checkMode: document.getElementById('cfg-check-mode').value || DEFAULT_CHECK_MODE
+            };
+            localStorage.setItem(LS_CONFIG_KEY, JSON.stringify(cfg));
+            generatePythonBotCode();
+        }
+
+        function saveConfigManually() {
+            handleConfigChange();
+            showToast('Đã lưu cấu hình Bot & cập nhật mã nguồn Python!', 'success');
+        }
+
+        function toggleTokenVisibility() {
+            const inp = document.getElementById('cfg-token');
+            inp.type = inp.type === 'password' ? 'text' : 'password';
+        }
+
+        function generatePythonBotCode() {
+            const cfg = getConfig();
+            const tokenStr = cfg.botToken || DEFAULT_BOT_TOKEN;
+            const webAppStr = cfg.webAppUrl || window.location.href.split('?')[0];
+            const adminNum = parseInt(cfg.adminId, 10) || 7577500803;
+            const pointsVal = cfg.rewardPoints || 1000;
+            const strictBool = cfg.checkMode === 'STRICT' ? 'True' : 'False';
+
+            const pyCode = `import json
+import sqlite3
+import telebot
+from telebot.types import ReplyKeyboardMarkup, KeyboardButton, WebAppInfo
+
+# ==============================================================================
+# REFERRAL SHIELD v3.0 — BOT CHỐNG GIAN LẬN MỜI BẠN BÈ (PYDROID 3)
+# Cài đặt thư viện trên Pydroid 3 -> Pip: pyTelegramBotAPI
+# ==============================================================================
+BOT_TOKEN = "${tokenStr}"
+MINI_APP_URL = "${webAppStr}"
+ADMIN_ID = ${adminNum}
+REWARD_POINTS = ${pointsVal}
+BLOCK_DUPLICATE_IP = ${strictBool}  # True: Chặn trùng IP HOẶC trùng Thiết bị | False: Chỉ chặn trùng Thiết bị
+
+bot = telebot.TeleBot(BOT_TOKEN)
+
+# Khởi tạo Database SQLite lưu quan hệ Cấp trên - Cấp dưới, IP & Device Hash
+conn = sqlite3.connect("referral_shield_v3.db", check_same_thread=False)
+cursor = conn.cursor()
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS users (
+    user_id TEXT PRIMARY KEY,
+    full_name TEXT,
+    username TEXT,
+    inviter_id TEXT,
+    points INTEGER DEFAULT 0,
+    referrals_count INTEGER DEFAULT 0,
+    ip_address TEXT,
+    device_hash TEXT,
+    status TEXT DEFAULT 'PENDING'
+)
+""")
+conn.commit()
+
+def get_bot_username():
+    try:
+        return bot.get_me().username
+    except Exception:
+        return "YourBot"
+
+def build_main_menu(user_id, inviter_id=""):
+    verify_url = f"{MINI_APP_URL}?ref={inviter_id}&uid={user_id}" if inviter_id else f"{MINI_APP_URL}?uid={user_id}"
+    markup = ReplyKeyboardMarkup(resize_keyboard=True)
+    # Hàng 1: Nút mở Mini App kiểm tra Thiết bị & IP
+    markup.row(
+        KeyboardButton(text="🛡️ Kiểm tra thiết bị", web_app=WebAppInfo(url=verify_url))
+    )
+    # Hàng 2: Mời bạn bè & Số dư thống kê
+    markup.row(
+        KeyboardButton(text="👥 Mời bạn bè"),
+        KeyboardButton(text="💰 Số dư & Thống kê")
+    )
+    # Hàng 3: Bảng Admin dành riêng cho ID 7577500803
+    if str(user_id) == str(ADMIN_ID):
+        markup.row(KeyboardButton(text="👑 Bảng Admin"))
+    return markup
+
+# 1. XỬ LÝ LỆNH /start <ref_id> KHI CẤP DƯỚI BẤM LINK MỜI
+@bot.message_handler(commands=['start'])
+def on_start(message):
+    sub_id = str(message.from_user.id)
+    full_name = message.from_user.first_name or "Người dùng"
+    username = f"@{message.from_user.username}" if message.from_user.username else "Không username"
+
+    args = message.text.split()
+    inviter_id = args[1].strip() if len(args) > 1 else ""
+
+    if inviter_id == sub_id:
+        inviter_id = ""
+
+    cursor.execute("SELECT inviter_id, status FROM users WHERE user_id = ?", (sub_id,))
+    row = cursor.fetchone()
+
+    if not row:
+        cursor.execute(
+            "INSERT INTO users (user_id, full_name, username, inviter_id, status) VALUES (?, ?, ?, ?, 'PENDING')",
+            (sub_id, full_name, username, inviter_id)
+        )
+        conn.commit()
+    else:
+        if not inviter_id and row[0]:
+            inviter_id = row[0]
+
+    bot_user = get_bot_username()
+    ref_link = f"https://t.me/{bot_user}?start={sub_id}"
+    markup = build_main_menu(sub_id, inviter_id)
+
+    welcome_text = (
+        f"👋 Xin chào **{full_name}** (ID: \`{sub_id}\`)!\\n\\n"
+        f"🔗 **Link mời bạn bè của bạn:**\\n\`{ref_link}\`\\n\\n"
+        f"🛡️ Vui lòng bấm nút **🛡️ Kiểm tra thiết bị** bên dưới để xác minh IP & phần cứng sạch, "
+        f"kích hoạt **{REWARD_POINTS} điểm thưởng** cho người mời!"
+    )
+    bot.send_message(sub_id, welcome_text, parse_mode="Markdown", reply_markup=markup)
+
+# 2. NHẬN DỮ LIỆU IP & DEVICE FINGERPRINT TỪ MINI APP (tg.sendData)
+@bot.message_handler(content_types=['web_app_data'])
+def on_webapp_data(message):
+    sub_id = str(message.from_user.id)
+    full_name = message.from_user.first_name or "Người dùng"
+
+    try:
+        payload = json.loads(message.web_app_data.data)
+        ip_addr = payload.get("ip", "")
+        device_hash = payload.get("device_hash", "")
+        client_fraud = payload.get("is_fraud", False)
+
+        cursor.execute("SELECT inviter_id, status FROM users WHERE user_id = ?", (sub_id,))
+        row = cursor.fetchone()
+        inviter_id = (row[0] if row and row[0] else payload.get("inviter_id", ""))
+        current_status = row[1] if row else "PENDING"
+
+        if current_status == "VERIFIED":
+            bot.send_message(sub_id, "✅ Tài khoản của bạn đã được xác minh hợp lệ trước đó!")
+            return
+
+        # KIỂM TRA TRÙNG IP HOẶC TRÙNG THIẾT BỊ TRONG SQLITE
+        if BLOCK_DUPLICATE_IP:
+            cursor.execute(
+                "SELECT user_id, full_name FROM users WHERE (device_hash = ? OR ip_address = ?) AND user_id != ? AND status = 'VERIFIED'",
+                (device_hash, ip_addr, sub_id)
+            )
+        else:
+            cursor.execute(
+                "SELECT user_id, full_name FROM users WHERE device_hash = ? AND user_id != ? AND status = 'VERIFIED'",
+                (device_hash, sub_id)
+            )
+        duplicate_acc = cursor.fetchone()
+
+        # PHÁT HIỆN GIAN LẬN -> KHÓA THƯỞNG & GỬI CẢNH BÁO CHO CẤP TRÊN + ADMIN 7577500803
+        if duplicate_acc or client_fraud or (inviter_id and inviter_id == sub_id):
+            dup_info = f"tài khoản [{duplicate_acc[1]} - ID: {duplicate_acc[0]}]" if duplicate_acc else "thiết bị/IP trùng lặp hoặc VPN"
+            cursor.execute(
+                "UPDATE users SET ip_address = ?, device_hash = ?, status = 'FRAUD' WHERE user_id = ?",
+                (ip_addr, device_hash, sub_id)
+            )
+            conn.commit()
+
+            bot.send_message(
+                sub_id,
+                "🚨 **PHÁT HIỆN GIAN LẬN!**\\n"
+                "Cấp dưới sử dụng cùng thiết bị hoặc IP với tài khoản đã tồn tại.\\n"
+                "❌ **Hành vi gian lận đã được báo cho Cấp trên và KHÔNG cộng điểm thưởng!**",
+                parse_mode="Markdown"
+            )
+
+            warning_msg = (
+                f"⚠️ **CẢNH BÁO GIAN LẬN:**\\n"
+                f"Cấp dưới **[{full_name} - ID: {sub_id}]** của bạn sử dụng cùng thiết bị/IP ({dup_info})...\\n"
+                f"🌐 IP: \`{ip_addr}\` | 📱 Thiết bị: \`{device_hash[:16]}...\`\\n"
+                f"❌ **Không cộng điểm thưởng!**"
+            )
+            if inviter_id:
+                try:
+                    bot.send_message(inviter_id, warning_msg, parse_mode="Markdown")
+                except Exception:
+                    pass
+            if ADMIN_ID and str(ADMIN_ID) != str(inviter_id):
+                try:
+                    bot.send_message(ADMIN_ID, warning_msg, parse_mode="Markdown")
+                except Exception:
+                    pass
+            return
+
+        # HỢP LỆ -> LƯU THIẾT BỊ & CỘNG ĐIỂM CHO CẤP TRÊN
+        cursor.execute(
+            "UPDATE users SET ip_address = ?, device_hash = ?, status = 'VERIFIED' WHERE user_id = ?",
+            (ip_addr, device_hash, sub_id)
+        )
+        if inviter_id:
+            cursor.execute(
+                "UPDATE users SET points = points + ?, referrals_count = referrals_count + 1 WHERE user_id = ?",
+                (REWARD_POINTS, inviter_id)
+            )
+            try:
+                bot.send_message(
+                    inviter_id,
+                    f"🎉 **MỜI BẠN BÈ HỢP LỆ!**\\n"
+                    f"Cấp dưới **{full_name}** (ID: \`{sub_id}\`) đã vượt qua kiểm tra chống gian lận.\\n"
+                    f"💰 Bạn được cộng **+{REWARD_POINTS} điểm thưởng**!",
+                    parse_mode="Markdown"
+                )
+            except Exception:
+                pass
+        conn.commit()
+
+        bot.send_message(
+            sub_id,
+            "✅ **XÁC MINH THIẾT BỊ THÀNH CÔNG!**\\n"
+            "Thiết bị & IP của bạn hoàn toàn sạch. Điểm thưởng đã được cộng cho Cấp trên.",
+            parse_mode="Markdown"
+        )
+    except Exception as e:
+        bot.send_message(sub_id, f"❌ Lỗi xử lý xác minh: {e}")
+
+# 3. XỬ LÝ CÁC NÚT BẤM TRÊN MENU TIẾNG VIỆT
+@bot.message_handler(func=lambda m: True)
+def on_menu_buttons(message):
+    uid = str(message.from_user.id)
+    text = (message.text or "").strip()
+
+    if text == "👥 Mời bạn bè":
+        bot_user = get_bot_username()
+        ref_link = f"https://t.me/{bot_user}?start={uid}"
+        bot.send_message(
+            uid,
+            f"👥 **CHƯƠNG TRÌNH MỜI BẠN BÈ CHỐNG GIAN LẬN**\\n\\n"
+            f"🔗 Link giới thiệu của bạn:\\n\`{ref_link}\`\\n\\n"
+            f"💰 Nhận ngay **+{REWARD_POINTS} điểm** cho mỗi bạn bè mới dùng thiết bị & IP thật!",
+            parse_mode="Markdown"
+        )
+
+    elif text == "💰 Số dư & Thống kê":
+        cursor.execute("SELECT points, referrals_count, status FROM users WHERE user_id = ?", (uid,))
+        row = cursor.fetchone()
+        pts = row[0] if row else 0
+        refs = row[1] if row else 0
+        st = row[2] if row else "PENDING"
+        bot.send_message(
+            uid,
+            f"💰 **TÀI KHOẢN CỦA BẠN**\\n"
+            f"• ID: \`{uid}\`\\n"
+            f"• Trạng thái thiết bị: **{st}**\\n"
+            f"• Số bạn bè hợp lệ: **{refs} người**\\n"
+            f"• Tổng điểm thưởng: **{pts} điểm**",
+            parse_mode="Markdown"
+        )
+
+    elif text == "👑 Bảng Admin" and uid == str(ADMIN_ID):
+        cursor.execute("SELECT COUNT(*) FROM users")
+        total_u = cursor.fetchone()[0]
+        cursor.execute("SELECT COUNT(*) FROM users WHERE status = 'VERIFIED'")
+        valid_u = cursor.fetchone()[0]
+        cursor.execute("SELECT COUNT(*) FROM users WHERE status = 'FRAUD'")
+        fraud_u = cursor.fetchone()[0]
+        bot.send_message(
+            uid,
+            f"👑 **BẢNG ĐIỀU KHIỂN ADMIN ({ADMIN_ID})**\\n"
+            f"• Tổng thành viên: **{total_u}**\\n"
+            f"• Đã xác minh sạch: **{valid_u}**\\n"
+            f"• Gian lận bị chặn: **{fraud_u}**\\n"
+            f"• Chế độ chặn trùng IP: **{BLOCK_DUPLICATE_IP}**",
+            parse_mode="Markdown"
+        )
+
+print("🛡️ Referral Shield v3.0 Bot đang chạy (Admin ID: 7577500803)...")
+bot.infinity_polling()`;
+
+            document.getElementById('python-code-preview').textContent = pyCode;
+        }
+
+        function copyPythonSource() {
+            const code = document.getElementById('python-code-preview').textContent;
+            copyText(code, 'Đã sao chép Code Python (đã gắn sẵn Token & Admin ID)!');
+        }
+
+        function downloadPythonSource() {
+            const code = document.getElementById('python-code-preview').textContent;
+            const blob = new Blob([code], { type: 'text/x-python;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'bot_referral_anticheat.py';
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Đã tải xuống file bot_referral_anticheat.py!', 'success');
+        }
+
+        function downloadCurrentHtmlFile() {
+            const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+            const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'index.html';
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Đã tải file index.html sẵn sàng upload lên GitHub Pages!', 'success');
+        }
+
+        // =========================================================================
+        // 9. TAB 3: NHẬT KÝ ANTI-CHEAT & THỐNG KÊ
+        // =========================================================================
+        function renderLogsTab() {
+            const logs = getLogs();
+            const total = logs.length;
+            const fraudCount = logs.filter(x => x.isFraud).length;
+            const validCount = total - fraudCount;
+
+            document.getElementById('logs-badge-count').innerText = total;
+            document.getElementById('stat-total').innerText = total;
+            document.getElementById('stat-valid').innerText = validCount;
+            document.getElementById('stat-fraud').innerText = fraudCount;
+
+            const wrapper = document.getElementById('logs-table-wrapper');
+            if (total === 0) {
+                wrapper.innerHTML = `
+                    <div class="bg-cyber-card rounded-2xl border border-cyber-border p-8 text-center text-xs sm:text-sm text-slate-400">
+                        Chưa có dữ liệu kiểm tra nào. Hệ thống sẽ tự động ghi lại mỗi khi có lượt truy cập hoặc giả lập.
+                    </div>
+                `;
+                return;
+            }
+
+            wrapper.innerHTML = logs.map((item, idx) => {
+                const statusBadge = item.isFraud
+                    ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40">🚫 GIAN LẬN ${item.notifiedInviter ? '• ĐÃ BÁO TELEGRAM' : ''}</span>`
+                    : `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✅ HỢP LỆ</span>`;
+
+                const cardBorder = item.isFraud ? 'border-rose-500/40 bg-rose-950/15' : 'border-cyber-border bg-cyber-card';
+
+                return `
+                    <div class="rounded-2xl border ${cardBorder} p-4 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 text-xs sm:text-sm">
+                                <span class="font-mono text-slate-500">#${total - idx}</span>
+                                <span class="font-bold text-white">${item.subName}</span>
+                                <span class="font-mono text-xs text-sky-400">(${item.subId})</span>
+                            </div>
+                            ${statusBadge}
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-slate-950/80 p-3 rounded-xl border border-slate-800/80">
+                            <div><span class="text-slate-500">Cấp trên ID:</span> <span class="font-mono text-slate-200">${item.inviterId}</span></div>
+                            <div><span class="text-slate-500">Thời gian:</span> <span class="text-slate-300">${item.timestamp}</span></div>
+                            <div><span class="text-slate-500">IP Cấp dưới:</span> <span class="font-mono text-sky-300">${item.ip}</span></div>
+                            <div><span class="text-slate-500">Mã Thiết bị:</span> <span class="font-mono text-amber-300">${item.deviceHash.slice(0, 14)}...</span></div>
+                        </div>
+
+                        ${item.isFraud && item.fraudReasons?.length ? `
+                            <div class="text-[11px] text-rose-300 bg-rose-500/10 px-3 py-2 rounded-xl border border-rose-500/25">
+                                <strong>Lý do chặn:</strong> ${item.fraudReasons.join(' | ')}
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function handleResetLogs() {
+            const label = document.getElementById('reset-btn-label');
+            if (label.dataset.armed === 'true') {
+                localStorage.removeItem(LS_LOGS_KEY);
+                label.innerText = 'Xóa dữ liệu test (Reset Database)';
+                label.dataset.armed = 'false';
+                clearTimeout(resetConfirmTimer);
+                renderLogsTab();
+                showToast('Đã xóa toàn bộ nhật ký thiết bị & IP! Sẵn sàng test mới.', 'success');
+            } else {
+                label.innerText = 'Bấm lần nữa để xác nhận xóa!';
+                label.dataset.armed = 'true';
+                resetConfirmTimer = setTimeout(() => {
+                    label.innerText = 'Xóa dữ liệu test (Reset Database)';
+                    label.dataset.armed = 'false';
+                }, 3500);
+            }
+        }
+
+        // =========================================================================
+        // 10. ĐIỀU HƯỚNG TAB, COPY & TOAST THÔNG BÁO
+        // =========================================================================
+        function switchTab(tab) {
+            ['verify', 'bot', 'logs'].forEach(t => {
+                const btn = document.getElementById(`tab-btn-${t}`);
+                const sec = document.getElementById(`tab-content-${t}`);
+                if (t === tab) {
+                    btn.className = 'py-3 px-1 text-xs sm:text-sm font-bold text-sky-400 border-b-2 border-sky-400 flex items-center justify-center gap-1.5 transition-all cursor-pointer';
+                    sec.classList.remove('hidden');
+                } else {
+                    btn.className = 'py-3 px-1 text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200 border-b-2 border-transparent flex items-center justify-center gap-1.5 transition-all cursor-pointer';
+                    sec.classList.add('hidden');
+                }
+            });
+            if (tab === 'logs') renderLogsTab();
+            if (tab === 'bot') generatePythonBotCode();
+        }
+
+        function copyText(text, successMsg) {
+            if (!text) return;
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast(successMsg, 'success');
+            } catch (e) {
+                showToast('Không thể sao chép!', 'error');
+            }
+            document.body.removeChild(ta);
+        }
+
+        function showToast(msg, type = 'success') {
+            const box = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            let style = 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200';
+            let icon = 'check-circle-2';
+
+            if (type === 'error') {
+                style = 'bg-rose-950/95 border-rose-500/60 text-rose-200';
+                icon = 'siren';
+            } else if (type === 'warning') {
+                style = 'bg-amber-950/95 border-amber-500/60 text-amber-200';
+                icon = 'alert-triangle';
+            } else if (type === 'info') {
+                style = 'bg-sky-950/95 border-sky-500/60 text-sky-200';
+                icon = 'info';
+            }
+
+            el.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl border ${style} shadow-2xl backdrop-blur-md text-xs font-semibold transition-all duration-300 opacity-0 -translate-y-2`;
+            el.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4 shrink-0"></i><span>${msg}</span>`;
+            box.appendChild(el);
+            lucide.createIcons({ root: el });
+
+            requestAnimationFrame(() => el.classList.remove('opacity-0', '-translate-y-2'));
+            setTimeout(() => {
+                el.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => el.remove(), 300);
+            }, 3500);
+        }
+
+        // KHỞI CHẠY TỰ ĐỘNG NGAY KHI MỞ TRANG
+        window.addEventListener('DOMContentLoaded', async () => {
+            lucide.createIcons();
+            ensureDefaultConfig();
+            initSession();
+            loadConfigToInputs();
+            renderLogsTab();
+            await runAutoVerification();
+        });
+    </script>
+</body>
+</html>
